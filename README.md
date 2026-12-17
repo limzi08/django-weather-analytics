@@ -4,8 +4,7 @@ Dashboard web untuk menganalisis data cuaca harian (suhu dan curah hujan). Data 
 
 Proyek ini saya buat untuk belajar Python dan Django, serta membuktikan alur kerja data dari ujung ke ujung: **API → database → analisis → visualisasi**.
 
-![Tampilan dashboard](<img width="953" height="476" alt="image" src="https://github.com/user-attachments/assets/713ed8f2-4381-43c4-bf10-3c445fe871e1" />
-)
+<img width="953" height="476" alt="image" src="https://github.com/user-attachments/assets/9fa74391-1e90-49f5-abf1-bcff8b99fec6" />
 
 ## Fitur
 
