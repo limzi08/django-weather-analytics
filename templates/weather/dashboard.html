@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weather Analytics Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 24px; background: #f8fafc; color: #0f172a; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; }
+    .card-label { font-size: 12px; color: #64748b; text-transform: uppercase; margin-bottom: 6px; }
+    .card-value { font-size: 22px; font-weight: 700; }
+    .card-sub { font-size: 12px; color: #475569; margin-top: 4px; }
+    .grid-charts { display: grid; grid-template-columns: 1fr; gap: 20px; margin-bottom: 24px; }
+    .chart-box { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px; }
+    table { width: 100%; border-collapse: collapse; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
+    th, td { padding: 10px 14px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 14px; }
+    th { background: #f1f5f9; font-weight: 600; }
+    button, select { padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; }
+    button.primary { background: #2563eb; color: #fff; border-color: #2563eb; cursor: pointer; }
+    button.primary:hover { background: #1d4ed8; }
+    form { display: inline-flex; gap: 8px; align-items: center; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1 style="margin: 0 0 4px;">Weather Analytics Dashboard</h1>
+        <div style="font-size: 13px; color: #64748b;">Total record tersimpan: <strong>{{ analysis.total_records }}</strong></div>
+      </div>
+
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <form method="get" action="{% url 'weather:dashboard' %}">
+          <select name="city_id" onchange="this.form.submit()">
+            <option value="">Semua Kota</option>
+            {% for city in cities %}
+              <option value="{{ city.id }}" {% if selected_city_id == city.id %}selected{% endif %}>
+                {{ city.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </form>
+
+        <form method="post" action="{% url 'weather:refresh' %}">
+          {% csrf_token %}
+          {% if selected_city_id %}
+            <input type="hidden" name="city_id" value="{{ selected_city_id }}" />
+          {% endif %}
+          <button type="submit" class="primary">Refresh Data</button>
+        </form>
+      </div>
+    </div>
+
+    {% if analysis.has_data %}
+      <div class="cards">
+        <div class="card">
+          <div class="card-label">Rata-rata Suhu</div>
+          <div class="card-value">{{ analysis.summary.avg_temp_mean }} °C</div>
+          <div class="card-sub">Rata-rata hujan: {{ analysis.summary.avg_precipitation }} mm</div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Jumlah Hari Hujan</div>
+          <div class="card-value">{{ analysis.summary.rainy_days }} hari</div>
+          <div class="card-sub">Curah hujan > 0 mm</div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Hari Terpanas</div>
+          <div class="card-value">{{ analysis.summary.hottest_day.temp_max }} °C</div>
+          <div class="card-sub">{{ analysis.summary.hottest_day.city }} ({{ analysis.summary.hottest_day.date }})</div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Hari Terbasah</div>
+          <div class="card-value">{{ analysis.summary.wettest_day.precipitation }} mm</div>
+          <div class="card-sub">{{ analysis.summary.wettest_day.city }} ({{ analysis.summary.wettest_day.date }})</div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Korelasi Suhu & Hujan</div>
+          <div class="card-value">{{ analysis.summary.temp_rain_correlation|default:"-" }}</div>
+          <div class="card-sub">Pearson correlation</div>
+        </div>
+      </div>
+
+      <div class="grid-charts">
+        <div class="chart-box">
+          <h3 style="margin-top: 0;">Suhu Harian & Rolling Average 7 Hari (°C)</h3>
+          <canvas id="tempChart" height="90"></canvas>
+        </div>
+
+        <div class="chart-box">
+          <h3 style="margin-top: 0;">Curah Hujan Harian & Rolling Average 7 Hari (mm)</h3>
+          <canvas id="precipChart" height="90"></canvas>
+        </div>
+      </div>
+
+      <h3 style="margin-bottom: 10px;">Ringkasan per Bulan</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Bulan</th>
+            <th>Rata-rata Suhu (°C)</th>
+            <th>Total Curah Hujan (mm)</th>
+            <th>Jumlah Hari Hujan</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in analysis.monthly_summary %}
+            <tr>
+              <td>{{ row.month }}</td>
+              <td>{{ row.avg_temp }}</td>
+              <td>{{ row.total_precip }}</td>
+              <td>{{ row.rainy_days }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="card">
+        <p style="margin: 0;">Belum ada data cuaca di database. Klik <strong>Refresh Data</strong> atau jalankan <code>python manage.py fetch_weather</code>.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  {{ analysis|json_script:"analysis-data" }}
+  <script>
+    const analysisData = JSON.parse(document.getElementById("analysis-data").textContent);
+    if (analysisData && analysisData.has_data) {
+      const s = analysisData.series;
+
+      new Chart(document.getElementById("tempChart"), {
+        type: "line",
+        data: {
+          labels: s.dates,
+          datasets: [
+            { label: "Suhu Rata-rata (°C)", data: s.temp_mean, tension: 0.25, pointRadius: 1.5 },
+            { label: "Rolling 7 Hari (°C)", data: s.rolling_temp_7d, tension: 0.25, borderDash: [5, 5], pointRadius: 0 }
+          ]
+        },
+        options: { responsive: true, interaction: { mode: "index", intersect: false } }
+      });
+
+      new Chart(document.getElementById("precipChart"), {
+        type: "bar",
+        data: {
+          labels: s.dates,
+          datasets: [
+            { label: "Curah Hujan (mm)", data: s.precipitation },
+            { label: "Rolling 7 Hari (mm)", type: "line", data: s.rolling_precip_7d, tension: 0.25, pointRadius: 0 }
+          ]
+        },
+        options: { responsive: true, interaction: { mode: "index", intersect: false } }
+      });
+    }
+  </script>
+</body>
+</html>
